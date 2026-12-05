@@ -26,8 +26,10 @@ def cmd_verify(args) -> int:
     pins = [p for p in (args.pin or []) + os.environ.get("SIIDEKICK_AUDIT_PIN", "").split(",") if p]
     res = verify(Path(args.log), pins=pins or None, require_head=not args.no_head)
     if res.ok:
-        print(f"AUDIT OK: {res.records} records, hash chain and Ed25519 signatures valid, signed head matches "
-              f"(keys: {', '.join(res.keys)})")
+        print(
+            f"AUDIT OK: {res.records} records, hash chain and Ed25519 signatures valid, signed head matches "
+            f"(keys: {', '.join(res.keys)})"
+        )
         for note in res.notes:
             print(f"note: {note}")
         return 0
@@ -79,8 +81,12 @@ def to_ocsf(r: dict) -> dict:
         "time": r.get("ts"),
         "severity_id": {"ALLOW": 1, "MONITOR": 2, "STEP_UP": 3, "BLOCK": 4}.get(decision, 0),
         "status": "Failure" if decision == "BLOCK" else "Success",
-        "disposition": {"ALLOW": "Allowed", "MONITOR": "Logged", "STEP_UP": "Approved" if r.get("approved")
-                        else "Blocked", "BLOCK": "Blocked"}.get(decision, "Unknown"),
+        "disposition": {
+            "ALLOW": "Allowed",
+            "MONITOR": "Logged",
+            "STEP_UP": "Approved" if r.get("approved") else "Blocked",
+            "BLOCK": "Blocked",
+        }.get(decision, "Unknown"),
         "actor": {"user": {"name": r.get("agent")}},
         "api": {"operation": r.get("tool"), "request": {"data": r.get("args")}},
         "resources": [{"name": r.get("resource"), "data_classification": r.get("classification")}],
@@ -116,8 +122,10 @@ def cmd_view(args) -> int:
         recs = [r for r in recs if r.get("decision") == args.decision.upper()]
     for r in recs[-args.last :]:
         mark = {"ALLOW": " ", "MONITOR": "~", "STEP_UP": "?", "BLOCK": "X"}.get(r.get("decision"), " ")
-        print(f"[{mark}] #{r.get('seq'):>5}  {str(r.get('ts'))[11:23]}  {r.get('agent', ''):<9} "
-              f"{r.get('tool', ''):<24} {r.get('decision', ''):<8} risk {r.get('risk_score', '-')!s:>3}")
+        print(
+            f"[{mark}] #{r.get('seq'):>5}  {str(r.get('ts'))[11:23]}  {r.get('agent', ''):<9} "
+            f"{r.get('tool', ''):<24} {r.get('decision', ''):<8} risk {r.get('risk_score', '-')!s:>3}"
+        )
         print(f"        {r.get('reason', '')}")
         if r.get("remediation"):
             print(f"        fix: {r['remediation']}")

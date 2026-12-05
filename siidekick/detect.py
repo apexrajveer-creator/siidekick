@@ -255,7 +255,7 @@ def injection_scan(text: str, tool_names: list[str] | None = None) -> InjectionR
         result.spans.append("\n".join(u.strip() for u in span_units))
         first, last = span_units[0], span_units[-1]
         start = sanitized.find(first)
-        end = sanitized.find(last, start if start >= 0 else 0)
+        end = sanitized.find(last, max(start, 0))
         if start >= 0 and end >= 0:
             sanitized = (
                 sanitized[:start]
@@ -290,8 +290,7 @@ def scan_output(text: str, tool_names: list[str] | None = None) -> InjectionResu
             return [walk(v) for v in node]
         if isinstance(node, str) and len(node) >= 12:
             r = injection_scan(node, tool_names)
-            if r.score > total.score:
-                total.score = r.score
+            total.score = max(total.score, r.score)
             if r.suspicious:
                 signals.update(r.signals)
             if r.detected:

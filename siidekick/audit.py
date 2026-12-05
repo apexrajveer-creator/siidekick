@@ -208,8 +208,11 @@ def verify(log: Path, pins: list[str] | None = None, require_head: bool = True) 
         seq = rec.get("seq")
         where = f"line {lineno} (seq {seq})"
         if seq != expected_seq:
-            kind = "missing record(s) before it (deleted?)" if isinstance(seq, int) and seq > expected_seq else (
-                "out of order or duplicated (inserted / reordered?)")
+            kind = (
+                "missing record(s) before it (deleted?)"
+                if isinstance(seq, int) and seq > expected_seq
+                else ("out of order or duplicated (inserted / reordered?)")
+            )
             res.fail(f"{where}: expected seq {expected_seq}; {kind}")
             return res
         if rec.get("prev_hash") != prev:

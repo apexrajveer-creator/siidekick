@@ -1,0 +1,8 @@
+.venv
+runs
+audit
+.sentinel
+.siidekick
+.git
+**/__pycache__
+vendor/sentinel-sandbox/.venv

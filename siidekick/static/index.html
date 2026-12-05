@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siidekick · SOC</title>
+<link rel="stylesheet" href="/static/siidekick.css">
+</head>
+<body>
+<canvas id="leds" class="light-field" aria-hidden="true"></canvas>
+
+<header class="lens topbar">
+  <a class="wordmark" href="/">Sii<span>dekick</span></a>
+  <div class="tagline">Zero-trust broker for AI agents · <b>SOC</b></div>
+  <div class="top-right">
+    <span id="live" class="chip live"><i></i>live</span>
+    <button id="integrity" class="chip integrity" title="Re-verify the signed audit chain">audit: checking…</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="kpis">
+    <div class="pane kpi"><span>Tool calls</span><b id="k-total">0</b></div>
+    <div class="pane kpi allow"><span>Allowed</span><b id="k-allow">0</b></div>
+    <div class="pane kpi monitor"><span>Monitored</span><b id="k-monitor">0</b></div>
+    <div class="pane kpi stepup"><span>Step-up</span><b id="k-stepup">0</b></div>
+    <div class="pane kpi block"><span>Blocked</span><b id="k-block">0</b></div>
+    <div class="pane kpi"><span>Injections removed</span><b id="k-inj">0</b></div>
+    <div class="pane kpi"><span>Exfiltration stopped</span><b id="k-exfil">0</b></div>
+    <div class="pane kpi"><span>Spoofed identities</span><b id="k-unv">0</b></div>
+  </section>
+
+  <section class="lens board-lens">
+    <div class="board-head">
+      <div>
+        <h2>Decision board</h2>
+        <p class="lede">One light per tool call, newest last. Saffron asks a human, red blocks, green passes.</p>
+      </div>
+      <div class="legend">
+        <span><i class="led ALLOW"></i>Allow</span><span><i class="led MONITOR"></i>Monitor</span>
+        <span><i class="led STEP_UP"></i>Step-up</span><span><i class="led BLOCK"></i>Block</span>
+      </div>
+    </div>
+    <div id="board" class="board" role="list" aria-label="Recent decisions"></div>
+  </section>
+
+  <section class="grid">
+    <div class="col-main">
+      <div class="pane feed-pane">
+        <div class="pane-head">
+          <h3>Live decisions</h3>
+          <div class="filters">
+            <select id="f-decision" aria-label="Filter by decision">
+              <option value="">All outcomes</option><option>BLOCK</option><option>STEP_UP</option>
+              <option>MONITOR</option><option>ALLOW</option>
+            </select>
+            <select id="f-agent" aria-label="Filter by agent"><option value="">All agents</option></select>
+            <input id="f-q" type="search" placeholder="Search tool, reason, run…" aria-label="Search">
+          </div>
+        </div>
+        <ol id="feed" class="feed"></ol>
+      </div>
+    </div>
+    <aside class="col-side">
+      <div class="pane">
+        <h3>Agents</h3>
+        <ul id="agents" class="agents"></ul>
+      </div>
+      <div class="pane">
+        <h3>Top signals</h3>
+        <ul id="signals" class="signals"></ul>
+      </div>
+      <div class="pane">
+        <h3>Policy</h3>
+        <div id="policy" class="policy muted">waiting for the broker…</div>
+      </div>
+      <div class="pane">
+        <h3>Recent runs</h3>
+        <ul id="runs" class="runs"></ul>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<dialog id="detail" class="lens detail">
+  <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+  <div id="detail-body"></div>
+</dialog>
+
+<script src="/static/siidekick.js"></script>
+</body>
+</html>

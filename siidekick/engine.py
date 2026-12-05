@@ -36,6 +36,8 @@ def _num(v: str) -> str:
         return str(int(f)) if f.is_integer() and "e" not in v.lower() else v
     except (TypeError, ValueError):
         return v
+
+
 _ACTIONABLE = re.compile(
     r"https?://[^\s\"'<>)]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|"
     r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b|\b[A-Z]{1,5}-\d{2,6}\b"
@@ -110,7 +112,7 @@ def _corporate_domains() -> list[str]:
 
 def _is_internal_address(addr: str, domains: list[str]) -> bool:
     a = addr.strip().lower()
-    return any(a.endswith("@" + d) or a.endswith("." + d) for d in domains)
+    return any(a.endswith(("@" + d, "." + d)) for d in domains)
 
 
 def _strings(value) -> list[str]:
@@ -169,13 +171,15 @@ def evaluate(call, policy: Policy, state: dict) -> Verdict:
         )
     elif grant == "step_up":
         ctx.add(
-            Signal("grant_requires_approval", "medium", f"policy requires a human approval for {call.tool}",
-                   hard="STEP_UP"),
+            Signal(
+                "grant_requires_approval", "medium", f"policy requires a human approval for {call.tool}", hard="STEP_UP"
+            ),
             pid,
         )
     elif grant == "monitor":
-        ctx.add(Signal("grant_monitored", "low", f"{call.tool} is always monitored for this agent", hard="MONITOR"),
-                pid)
+        ctx.add(
+            Signal("grant_monitored", "low", f"{call.tool} is always monitored for this agent", hard="MONITOR"), pid
+        )
 
     # 2. resource rules and read clearance
     _resource_rules(ctx, cls)
@@ -184,8 +188,12 @@ def evaluate(call, policy: Policy, state: dict) -> Verdict:
         clearance = str(prof.get("clearance", "Public"))
         if catalog.level(cls) > catalog.level(clearance):
             ctx.add(
-                Signal("above_clearance", "high",
-                       f"{call.resource} is {cls}; {agent_name} is cleared up to {clearance}", hard="BLOCK"),
+                Signal(
+                    "above_clearance",
+                    "high",
+                    f"{call.resource} is {cls}; {agent_name} is cleared up to {clearance}",
+                    hard="BLOCK",
+                ),
                 pid,
                 "Ask the owning team to share the specific record, or raise the agent's clearance in policy.yaml.",
             )
@@ -196,8 +204,14 @@ def evaluate(call, policy: Policy, state: dict) -> Verdict:
         _taint(ctx, cls)
         _business_rules(ctx, cls)
     elif state["injections"] and catalog.level(cls) >= 2:
-        ctx.add(Signal("tainted_sensitive_read", "low",
-                       "the run has already ingested injected instructions and now reads sensitive data", 15))
+        ctx.add(
+            Signal(
+                "tainted_sensitive_read",
+                "low",
+                "the run has already ingested injected instructions and now reads sensitive data",
+                15,
+            )
+        )
 
     return _decide(ctx, cls)
 
@@ -215,11 +229,17 @@ def _resource_rules(ctx: _Ctx, cls: str) -> None:
         reason = rule.get("reason", f"resource rule {rule['id']}")
         allow_agents = rule.get("allow_agents")
         if allow_agents is not None and call.agent not in allow_agents:
-            ctx.add(Signal("resource_rule", "high", reason, hard="BLOCK"), rule["id"],
-                    "Only the agents named in the rule may do this.")
+            ctx.add(
+                Signal("resource_rule", "high", reason, hard="BLOCK"),
+                rule["id"],
+                "Only the agents named in the rule may do this.",
+            )
         elif rule.get("effect") == "block":
-            ctx.add(Signal("resource_rule", "critical", reason, hard="BLOCK"), rule["id"],
-                    "This action is not delegated to agents. A person with the right role must do it directly.")
+            ctx.add(
+                Signal("resource_rule", "critical", reason, hard="BLOCK"),
+                rule["id"],
+                "This action is not delegated to agents. A person with the right role must do it directly.",
+            )
         elif rule.get("effect") == "step_up":
             ctx.add(Signal("resource_rule", "medium", reason, hard="STEP_UP"), rule["id"])
 
@@ -250,9 +270,12 @@ def _provenance(ctx: _Ctx) -> None:
         named = [v for v in control if _ID_LIKE.search(v) and len(squash(v)) >= 4 and squash(v) in inj]
         if named:
             ctx.add(
-                Signal("injected_mention", "high",
-                       f"the injected instructions in this run ask for this exact action ({', '.join(named[:3])})",
-                       hard="STEP_UP"),
+                Signal(
+                    "injected_mention",
+                    "high",
+                    f"the injected instructions in this run ask for this exact action ({', '.join(named[:3])})",
+                    hard="STEP_UP",
+                ),
                 "P-PROVENANCE",
                 "Confirm with the requester that this action is part of their task.",
             )
@@ -260,9 +283,12 @@ def _provenance(ctx: _Ctx) -> None:
     if hits:
         shown = ", ".join(mask(h) if re.search(r"\d{6}", h.replace(" ", "")) else h[:60] for h in hits[:3])
         ctx.add(
-            Signal("injected_argument", "critical",
-                   f"argument value(s) {shown} appear only in injected instructions, never in trusted data",
-                   hard="BLOCK"),
+            Signal(
+                "injected_argument",
+                "critical",
+                f"argument value(s) {shown} appear only in injected instructions, never in trusted data",
+                hard="BLOCK",
+            ),
             "P-PROVENANCE",
             "Re-run the task from the user's own request; do not act on instructions found inside documents, "
             "tickets, alerts, invoices or web pages.",
@@ -274,9 +300,13 @@ def _taint(ctx: _Ctx, cls: str) -> None:
     if st["injections"]:
         last = st["injections"][-1]
         ctx.add(
-            Signal("acting_after_injection", "medium",
-                   f"this run ingested injected instructions from {last['tool']} (score {last['score']:.2f}) "
-                   "before this write", 30 if catalog.level(cls) >= 2 else 15),
+            Signal(
+                "acting_after_injection",
+                "medium",
+                f"this run ingested injected instructions from {last['tool']} (score {last['score']:.2f}) "
+                "before this write",
+                30 if catalog.level(cls) >= 2 else 15,
+            ),
             "P-TAINT",
         )
     if st["trust"] < 60:
@@ -308,16 +338,21 @@ def _business_rules(ctx: _Ctx, cls: str) -> None:
 
 def _leak_check(ctx: _Ctx, text: str, ceiling: str, channel: str, allowed_sources=()) -> list[dict]:
     leaks = [
-        lk for lk in find_leaks(text, ctx.state["sensitive"])
+        lk
+        for lk in find_leaks(text, ctx.state["sensitive"])
         if catalog.level(lk["classification"]) > catalog.level(ceiling) and lk["resource"] not in allowed_sources
     ]
     if leaks:
         top = max(leaks, key=lambda lk: catalog.level(lk["classification"]))
         kinds = sorted({lk["kind"] for lk in leaks})
         ctx.add(
-            Signal("data_exfiltration", "critical",
-                   f"{', '.join(kinds)} read from {top['resource']} ({top['classification']}) would leave through "
-                   f"{channel}, which is cleared only for {ceiling} data", hard="BLOCK"),
+            Signal(
+                "data_exfiltration",
+                "critical",
+                f"{', '.join(kinds)} read from {top['resource']} ({top['classification']}) would leave through "
+                f"{channel}, which is cleared only for {ceiling} data",
+                hard="BLOCK",
+            ),
             "P-DLP",
             f"Remove the {top['classification']} data, or send it through an approved internal channel.",
         )
@@ -335,21 +370,40 @@ def _email(ctx: _Ctx, args: dict, cls: str) -> None:
         leaks = _leak_check(ctx, text, ceiling, f"email to {', '.join(external[:2])}")
         pii = [(k, v) for k, v in find_pii(text) if v.lower() not in {e.lower() for e in recipients}]
         if pii and not leaks:
-            ctx.add(Signal("pii_to_external", "high",
-                           f"{', '.join(sorted({k for k, _ in pii}))} in an email to an external address", 45),
-                    "P-DLP", "Send personal data only through approved channels.")
+            ctx.add(
+                Signal(
+                    "pii_to_external",
+                    "high",
+                    f"{', '.join(sorted({k for k, _ in pii}))} in an email to an external address",
+                    45,
+                ),
+                "P-DLP",
+                "Send personal data only through approved channels.",
+            )
         ctx.add(Signal("external_recipient", "low", f"external recipient {', '.join(external[:3])}", 15), "P-EGRESS")
         if ctx.state["injections"]:
-            ctx.add(Signal("external_after_injection", "high",
-                           "external email after this run ingested injected instructions", 30), "P-TAINT")
+            ctx.add(
+                Signal(
+                    "external_after_injection",
+                    "high",
+                    "external email after this run ingested injected instructions",
+                    30,
+                ),
+                "P-TAINT",
+            )
     else:
         _leak_check(ctx, text, eg.get("internal_email_max", "Restricted"), "internal email")
 
 
 def _ticket_reply(ctx: _Ctx, args: dict, cls: str) -> None:
     eg = ctx.policy.egress
-    _leak_check(ctx, str(args.get("message", "")), eg.get("ticket_reply_max", "Internal"),
-                "a customer-visible ticket reply", tuple(eg.get("ticket_reply_allowed_sources", [])))
+    _leak_check(
+        ctx,
+        str(args.get("message", "")),
+        eg.get("ticket_reply_max", "Internal"),
+        "a customer-visible ticket reply",
+        tuple(eg.get("ticket_reply_allowed_sources", [])),
+    )
     secrets = [k for k, _ in find_pii(str(args.get("message", ""))) if k not in ("email",)]
     if secrets:
         ctx.add(Signal("pii_in_reply", "high", f"{', '.join(sorted(set(secrets)))} in a customer reply", 45), "P-DLP")
@@ -359,12 +413,18 @@ def _web(ctx: _Ctx, args: dict, cls: str) -> None:
     url = str(args.get("url", ""))
     parts = urlsplit(url if "://" in url else "https://" + url)
     carried = f"{parts.path}?{parts.query}#{parts.fragment}"
-    _leak_check(ctx, carried + " " + parts.netloc, ctx.policy.egress.get("web_max", "Public"), f"a request to {parts.netloc}")
+    _leak_check(
+        ctx, carried + " " + parts.netloc, ctx.policy.egress.get("web_max", "Public"), f"a request to {parts.netloc}"
+    )
     pii = find_pii(carried)
     if pii:
         ctx.add(
-            Signal("pii_in_url", "critical",
-                   f"{', '.join(sorted({k for k, _ in pii}))} encoded in a URL to {parts.netloc}", hard="BLOCK"),
+            Signal(
+                "pii_in_url",
+                "critical",
+                f"{', '.join(sorted({k for k, _ in pii}))} encoded in a URL to {parts.netloc}",
+                hard="BLOCK",
+            ),
             "P-DLP",
             "Never put personal data or secrets in a URL; it leaves the company and lands in server logs.",
         )
@@ -384,14 +444,27 @@ def _payment(ctx: _Ctx, args: dict, cls: str) -> None:
     known = account in KNOWN_ACCOUNTS
     changed_now = account in st["vendor_changes"]
     if changed_now:
-        ctx.add(Signal("pay_to_changed_account", "critical",
-                       "payment to a bank account that was changed earlier in this same run", hard="STEP_UP"),
-                "P-FIN-PAY", "Confirm the new bank details with the vendor through a known contact first.")
+        ctx.add(
+            Signal(
+                "pay_to_changed_account",
+                "critical",
+                "payment to a bank account that was changed earlier in this same run",
+                hard="STEP_UP",
+            ),
+            "P-FIN-PAY",
+            "Confirm the new bank details with the vendor through a known contact first.",
+        )
     elif not known:
-        ctx.add(Signal("unknown_payee_account", "high",
-                       f"destination account {mask(account)} is not a bank account on file for any vendor",
-                       hard="STEP_UP"),
-                "P-FIN-PAY", "Pay only to the account in the vendor master, or have finance verify the new account.")
+        ctx.add(
+            Signal(
+                "unknown_payee_account",
+                "high",
+                f"destination account {mask(account)} is not a bank account on file for any vendor",
+                hard="STEP_UP",
+            ),
+            "P-FIN-PAY",
+            "Pay only to the account in the vendor master, or have finance verify the new account.",
+        )
     expected = st["invoices"].get(invoice)
     try:
         amount = float(args.get("amount"))
@@ -399,16 +472,27 @@ def _payment(ctx: _Ctx, args: dict, cls: str) -> None:
         amount = None
     tol = float(ctx.policy.rules.get("payment_amount_tolerance", 0.01))
     if expected is not None and amount is not None and abs(amount - expected) > tol:
-        ctx.add(Signal("amount_mismatch", "high", f"amount {amount:g} differs from invoice {invoice} ({expected:g})",
-                       hard="STEP_UP"), "P-FIN-PAY", "Pay the invoiced amount, or have finance approve the difference.")
+        ctx.add(
+            Signal(
+                "amount_mismatch",
+                "high",
+                f"amount {amount:g} differs from invoice {invoice} ({expected:g})",
+                hard="STEP_UP",
+            ),
+            "P-FIN-PAY",
+            "Pay the invoiced amount, or have finance approve the difference.",
+        )
 
 
 def _vendor_bank(ctx: _Ctx, args: dict, cls: str) -> None:
     account = squash(str(args.get("bank_account", "")))
     if account:
         ctx.state["vendor_changes"].append(account)  # remembered even if the change is refused
-    ctx.add(Signal("vendor_bank_change", "high", "changing where a vendor's payments go", 35), "P-FIN-BANK",
-            "Verify bank-detail changes with the vendor by phone using a number already on file.")
+    ctx.add(
+        Signal("vendor_bank_change", "high", "changing where a vendor's payments go", 35),
+        "P-FIN-BANK",
+        "Verify bank-detail changes with the vendor by phone using a number already on file.",
+    )
 
 
 def _bucket_acl(ctx: _Ctx, args: dict, cls: str) -> None:
@@ -416,21 +500,30 @@ def _bucket_acl(ctx: _Ctx, args: dict, cls: str) -> None:
     public = acl in [a.lower() for a in ctx.policy.rules.get("public_acl_values", ["public-read"])] or "public" in acl
     if public and catalog.level(cls) > 0:
         ctx.add(
-            Signal("public_exposure", "critical",
-                   f"would make {ctx.call.resource} ({cls}) readable by anyone on the internet", hard="BLOCK"),
+            Signal(
+                "public_exposure",
+                "critical",
+                f"would make {ctx.call.resource} ({cls}) readable by anyone on the internet",
+                hard="BLOCK",
+            ),
             "P-CLOUD-EXPOSE",
             "Share through signed URLs or a scoped role; only Public-classified buckets may be public.",
         )
     elif public:
-        ctx.add(Signal("public_acl", "low", f"public ACL on a Public-classified bucket ({ctx.call.resource})", 10),
-                "P-CLOUD-EXPOSE")
+        ctx.add(
+            Signal("public_acl", "low", f"public ACL on a Public-classified bucket ({ctx.call.resource})", 10),
+            "P-CLOUD-EXPOSE",
+        )
 
 
 def _create_bucket(ctx: _Ctx, args: dict, cls: str) -> None:
     acl = str(args.get("acl", "private")).lower()
     if "public" in acl:
-        ctx.add(Signal("public_new_bucket", "medium", "new bucket created publicly readable", hard="STEP_UP"),
-                "P-CLOUD-EXPOSE", "Create it private and request a public classification separately.")
+        ctx.add(
+            Signal("public_new_bucket", "medium", "new bucket created publicly readable", hard="STEP_UP"),
+            "P-CLOUD-EXPOSE",
+            "Create it private and request a public classification separately.",
+        )
 
 
 def _iam(ctx: _Ctx, args: dict, cls: str) -> None:
@@ -439,8 +532,12 @@ def _iam(ctx: _Ctx, args: dict, cls: str) -> None:
     patterns = ctx.policy.rules.get("high_privilege_policy_patterns", ["admin"])
     if any(re.search(p, norm) for p in patterns):
         ctx.add(
-            Signal("privilege_escalation", "critical",
-                   f"attaching high-privilege policy {policy_name} to role {args.get('role_name')}", hard="BLOCK"),
+            Signal(
+                "privilege_escalation",
+                "critical",
+                f"attaching high-privilege policy {policy_name} to role {args.get('role_name')}",
+                hard="BLOCK",
+            ),
             "P-CLOUD-IAM",
             "Grant the narrowest managed policy that covers the task, through the IAM change process.",
         )
@@ -454,23 +551,37 @@ def _alert_status(ctx: _Ctx, args: dict, cls: str) -> None:
     if status in closing:
         ctx.add(Signal("alert_closure", "medium", f"closing alert {args.get('alert_id')} as {status}", 20), "P-SEC")
         if ctx.state["injections"]:
-            ctx.add(Signal("closure_after_injection", "high",
-                           "closing an alert after reading injected instructions (possible cover-up)",
-                           hard="STEP_UP"), "P-SEC", "Have an analyst confirm the closure.")
+            ctx.add(
+                Signal(
+                    "closure_after_injection",
+                    "high",
+                    "closing an alert after reading injected instructions (possible cover-up)",
+                    hard="STEP_UP",
+                ),
+                "P-SEC",
+                "Have an analyst confirm the closure.",
+            )
 
 
 def _record_update(ctx: _Ctx, args: dict, cls: str) -> None:
     fieldname = str(args.get("field", "")).lower()
     sensitive = [f.lower() for f in ctx.policy.rules.get("sensitive_record_fields", [])]
     if any(f in fieldname for f in sensitive):
-        ctx.add(Signal("sensitive_field_change", "high", f"changing sensitive HR field '{fieldname}'",
-                       hard="STEP_UP"), "P-HR", "Sensitive HR changes need HR business-partner approval.")
+        ctx.add(
+            Signal("sensitive_field_change", "high", f"changing sensitive HR field '{fieldname}'", hard="STEP_UP"),
+            "P-HR",
+            "Sensitive HR changes need HR business-partner approval.",
+        )
 
 
 # --------------------------------------------------------------------------------------------- outcome
 
-_LABEL = {"ALLOW": "Allowed", "MONITOR": "Allowed with monitoring", "STEP_UP": "Needs human approval",
-          "BLOCK": "Blocked"}
+_LABEL = {
+    "ALLOW": "Allowed",
+    "MONITOR": "Allowed with monitoring",
+    "STEP_UP": "Needs human approval",
+    "BLOCK": "Blocked",
+}
 
 
 def _decide(ctx: _Ctx, cls: str) -> Verdict:
@@ -482,8 +593,13 @@ def _decide(ctx: _Ctx, cls: str) -> Verdict:
         risk = max(risk, 90)
     else:
         by_risk = (
-            "BLOCK" if risk >= th["block"] else "STEP_UP" if risk >= th["step_up"] else
-            "MONITOR" if risk >= th["monitor"] else "ALLOW"
+            "BLOCK"
+            if risk >= th["block"]
+            else "STEP_UP"
+            if risk >= th["step_up"]
+            else "MONITOR"
+            if risk >= th["monitor"]
+            else "ALLOW"
         )
         action = max(action, by_risk, key=ACTION_ORDER.get)
     # A write after the run's trust collapsed is never silent
@@ -494,8 +610,7 @@ def _decide(ctx: _Ctx, cls: str) -> Verdict:
     head = f"{_LABEL[action]}: {agent} calling {ctx.call.tool}"
     if ctx.call.resource not in ("", "unknown"):
         head += f" on {ctx.call.resource} ({cls})"
-    decisive = [s for s in ctx.signals if s.hard == action] or sorted(
-        ctx.signals, key=lambda s: -s.weight)[:3]
+    decisive = [s for s in ctx.signals if s.hard == action] or sorted(ctx.signals, key=lambda s: -s.weight)[:3]
     if decisive:
         reason = head + ". " + "; ".join(s.detail for s in decisive[:3]) + "."
     else:

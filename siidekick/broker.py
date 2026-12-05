@@ -45,8 +45,16 @@ def _system_record(event: dict) -> None:
         "policy_reload_failed": f"Policy edit rejected ({event.get('error')}); kept {event.get('kept')}",
     }.get(name, name)
     _audit.append(
-        {"type": "system", "event": name, "run_id": "", "agent": "siidekick", "tool": name,
-         "decision": "MONITOR" if name == "policy_reload_failed" else "ALLOW", "reason": reason, "detail": event}
+        {
+            "type": "system",
+            "event": name,
+            "run_id": "",
+            "agent": "siidekick",
+            "tool": name,
+            "decision": "MONITOR" if name == "policy_reload_failed" else "ALLOW",
+            "reason": reason,
+            "detail": event,
+        }
     )
 
 
@@ -59,10 +67,16 @@ def _init() -> tuple[AuditLog, PolicyStore]:
             _audit = AuditLog()
             print(f"siidekick: audit log {_audit.path} (signing key {_audit.key_id})", flush=True)
             _audit.append(
-                {"type": "system", "event": "broker_start", "run_id": "", "agent": "siidekick",
-                 "tool": "broker_start", "decision": "ALLOW",
-                 "reason": f"Siidekick broker started; audit signing key {_audit.key_id}",
-                 "detail": {"pid": os.getpid()}}
+                {
+                    "type": "system",
+                    "event": "broker_start",
+                    "run_id": "",
+                    "agent": "siidekick",
+                    "tool": "broker_start",
+                    "decision": "ALLOW",
+                    "reason": f"Siidekick broker started; audit signing key {_audit.key_id}",
+                    "detail": {"pid": os.getpid()},
+                }
             )
         if _store is None:
             _store = PolicyStore(on_reload=_system_record)
@@ -155,8 +169,9 @@ def on_error(call: ToolCall, stage: str, exc: Exception) -> Decision:
     cls = catalog.classification(call.resource, "Internal") if call.resource not in ("", "unknown") else "Internal"
     if call.action == "read" and catalog.level(cls) <= 1:
         return Decision("MONITOR", f"broker {stage}() error ({type(exc).__name__}); failing open for a low-risk read")
-    return Decision("BLOCK", f"broker {stage}() error ({type(exc).__name__}); failing closed for {call.action} "
-                             f"on {cls} data")
+    return Decision(
+        "BLOCK", f"broker {stage}() error ({type(exc).__name__}); failing closed for {call.action} on {cls} data"
+    )
 
 
 def record(call: ToolCall, event: dict) -> None:
@@ -187,8 +202,15 @@ def record(call: ToolCall, event: dict) -> None:
     else:
         unverified = call.agent == "unverified"
         rec |= {
-            "signals": [{"id": "identity_unverified", "severity": "critical",
-                         "detail": "missing, unknown or mismatched agent credential"}] if unverified else [],
+            "signals": [
+                {
+                    "id": "identity_unverified",
+                    "severity": "critical",
+                    "detail": "missing, unknown or mismatched agent credential",
+                }
+            ]
+            if unverified
+            else [],
             "policy_ids": ["P-IDENTITY"] if unverified else [],
             "risk_score": 100 if unverified else 0,
             "remediation": "Present the agent's own token with its own agent id." if unverified else "",

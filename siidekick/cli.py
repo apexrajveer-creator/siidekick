@@ -1,9 +1,9 @@
 """siidekick: run the broker, the SOC dashboard, or check the policy.
 
-    siidekick broker                 the MCP broker on $SENTINEL_BROKER_HOST:$SENTINEL_BROKER_PORT (0.0.0.0:8200)
-    siidekick dashboard [--port N]   the real-time SOC dashboard over the audit log (default 8300)
-    siidekick policy check           validate policy.yaml against the live catalogue
-    siidekick up                     broker and dashboard together (what the container runs)
+siidekick broker                 the MCP broker on $SENTINEL_BROKER_HOST:$SENTINEL_BROKER_PORT (0.0.0.0:8200)
+siidekick dashboard [--port N]   the real-time SOC dashboard over the audit log (default 8300)
+siidekick policy check           validate policy.yaml against the live catalogue
+siidekick up                     broker and dashboard together (what the container runs)
 """
 
 import argparse
