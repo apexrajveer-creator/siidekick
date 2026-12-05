@@ -1,0 +1,37 @@
+[project]
+name = "siidekick"
+version = "2.0.0"
+description = "Siidekick: a zero-trust MCP security broker for AI agents (ZeroTrust AI, Techfest 2026-27)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "sentinel-sandbox",
+    "cryptography>=42",
+    "pyyaml>=6",
+]
+
+[project.scripts]
+siidekick = "siidekick.cli:main"
+siidekick-audit = "siidekick.audit_cli:main"
+
+[tool.uv.sources]
+sentinel-sandbox = { path = "vendor/sentinel-sandbox" }
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["vendor"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::pydantic.PydanticDeprecatedSince20"]

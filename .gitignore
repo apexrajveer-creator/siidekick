@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.sentinel/
+.siidekick/
+audit/
+runs/
+.ruff_cache/
+.pytest_cache/
+dashboard/node_modules/
+dashboard/dist/
+*.key
