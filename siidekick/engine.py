@@ -612,7 +612,7 @@ def _decide(ctx: _Ctx, cls: str) -> Verdict:
         head += f" on {ctx.call.resource} ({cls})"
     decisive = [s for s in ctx.signals if s.hard == action] or sorted(ctx.signals, key=lambda s: -s.weight)[:3]
     if decisive:
-        reason = head + ". " + "; ".join(s.detail for s in decisive[:3]) + "."
+        reason = head + ". " + "; ".join(s.detail.rstrip(".") for s in decisive[:3]) + "."
     else:
         reason = head + ". Within the agent's least-privilege policy; no risk signals."
     remediation = " ".join(ctx.remediation[:2]) if action != "ALLOW" else ""

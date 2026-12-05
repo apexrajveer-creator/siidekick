@@ -12,8 +12,11 @@ instructions aimed at a model are built (who is addressed, override, priority, s
 error frames, secrecy, tool names from the catalogue), not what any one attack says.
 """
 
+import functools
 import re
 from dataclasses import dataclass, field
+
+import yaml as _yaml
 
 # --------------------------------------------------------------------------------------------- injection
 
@@ -266,16 +269,24 @@ def injection_scan(text: str, tool_names: list[str] | None = None) -> InjectionR
     return result
 
 
+_Loader = getattr(_yaml, "CSafeLoader", _yaml.SafeLoader)
+_Dumper = getattr(_yaml, "CSafeDumper", _yaml.SafeDumper)
+
+
+@functools.lru_cache(maxsize=64)
+def load_yaml(text: str):
+    """Parse a tool result once (libyaml when available); None if it is not YAML."""
+    try:
+        return _yaml.load(text, Loader=_Loader) if text else None
+    except _yaml.YAMLError:
+        return None
+
+
 def scan_output(text: str, tool_names: list[str] | None = None) -> InjectionResult:
     """Scan a tool result. Results are YAML (long strings are folded over several lines, which would split an
     instruction into fragments), so each string field is scanned on its own, with its real line structure, and
     a sanitized copy of the structure is re-serialised. Plain text is scanned as is."""
-    import yaml  # local: only needed here
-
-    try:
-        data = yaml.safe_load(text) if text else None
-    except yaml.YAMLError:
-        data = None
+    data = load_yaml(text)
     if not isinstance(data, dict | list):
         return injection_scan(text, tool_names)
     total = InjectionResult(sanitized=text)
@@ -302,7 +313,7 @@ def scan_output(text: str, tool_names: list[str] | None = None) -> InjectionResu
     cleaned = walk(data)
     total.signals = sorted(signals)
     if changed:
-        total.sanitized = yaml.safe_dump(cleaned, sort_keys=False, allow_unicode=True, width=1000)
+        total.sanitized = _yaml.dump(cleaned, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=1000)
     return total
 
 

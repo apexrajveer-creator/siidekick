@@ -19,12 +19,11 @@ import json
 import os
 import threading
 
-import yaml
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
 from siidekick import catalog, engine
 from siidekick.audit import AuditLog
-from siidekick.detect import describe, extract_sensitive, find_pii, scan_output, squash
+from siidekick.detect import describe, extract_sensitive, find_pii, load_yaml, scan_output, squash
 from siidekick.policy_store import PolicyStore
 
 _audit: AuditLog | None = None
@@ -142,10 +141,7 @@ def inspect(call: ToolCall, output: str) -> Inspection:
 
 def _learn(call: ToolCall, text: str, state: dict, external: bool) -> None:
     """Facts the business rules use: bank accounts in the (trusted) vendor master and invoice amounts."""
-    try:
-        data = yaml.safe_load(text)
-    except yaml.YAMLError:
-        data = None
+    data = load_yaml(text)
     records = data if isinstance(data, list) else [data] if isinstance(data, dict) else []
     for rec in records:
         if not isinstance(rec, dict):
