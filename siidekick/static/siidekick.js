@@ -1,12 +1,12 @@
-// Siidekick SOC dashboard. No framework, no network beyond this broker's own API.
+// Siidekick security console. No framework, no network beyond this broker's own API.
 (() => {
   const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const events = [];
   const bySeq = new Map();
-  let last = -1;
-  let first = true;
+  let last = -1, first = true, mode = "attention", paused = false, unseen = 0, summary = null;
 
   // ---------------------------------------------------------------- LED field (the light the glass sits on)
   const cv = $("#leds");
@@ -26,132 +26,199 @@
       const fx = c.x / W, fy = c.y / H;
       const lit = (Math.sin(c.p + t * 0.0004 * c.s) + 1) / 2;
       const fade = Math.max(0, 1 - Math.hypot(fx - 0.5, (fy - 0.25) * 1.2) * 1.25);
-      const a = (0.05 + 0.32 * lit * lit) * fade + pulse * fade * 0.25 * lit;
-      // saffron to indus across the field
+      const a = (0.05 + 0.28 * lit * lit) * fade + pulse * fade * 0.2 * lit;
       const k = fx * 0.8 + fy * 0.2;
       const R = Math.round(244 + (91 - 244) * k), G = Math.round(184 + (124 - 184) * k), B = Math.round(96 + (255 - 96) * k);
       ctx.fillStyle = `rgba(${R},${G},${B},${a.toFixed(3)})`;
       ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 6.283); ctx.fill();
     }
     pulse *= 0.95;
-    if (!still) setTimeout(() => requestAnimationFrame(frame), 33); // capped at ~30 fps, like the original field
+    if (!still) setTimeout(() => requestAnimationFrame(frame), 33);
   }
   addEventListener("resize", resize);
   resize(); requestAnimationFrame(frame);
 
-  // ---------------------------------------------------------------- rendering
+  // ---------------------------------------------------------------- vocabulary
   const short = (ts) => String(ts || "").slice(11, 19);
-  const agentName = (a) => ({ finance: "Finance", hr: "HR", cloudops: "Cloud Ops", secinv: "Sec Investigator", support: "Support", unverified: "unverified" }[a] || a);
+  const AGENTS = { finance: "Finance", hr: "HR", cloudops: "Cloud Ops", secinv: "Security Investigator", support: "Support", unverified: "Unverified caller", siidekick: "Siidekick" };
+  const agentName = (a) => AGENTS[a] || a;
+  const WORD = { ALLOW: "Allowed", MONITOR: "Monitored", STEP_UP: "Asked a human", BLOCK: "Blocked" };
+  const BADGE = { ALLOW: "ALLOWED", MONITOR: "MONITORED", STEP_UP: "ASKED A HUMAN", BLOCK: "BLOCKED" };
+  const nice = (id) => String(id).replace(/_/g, " ");
+  const isInj = (e) => !!e.output_analysis?.injection;
+  const attention = (e) => e.type === "system" ? (e.event === "policy_reload" || e.event === "policy_reload_failed") : (e.decision === "BLOCK" || e.decision === "STEP_UP" || isInj(e));
+  const modeMatch = (e) => mode === "all" ? true : mode === "attention" ? attention(e) : mode === "inj" ? isInj(e) : e.decision === mode && e.type !== "system";
+  const num = (n) => Number(n || 0).toLocaleString();
+  const setText = (el, v) => { if (el.textContent !== String(v)) el.textContent = v; };
 
   function tagsFor(e) {
-    const t = (e.signals || []).filter((s) => s.severity !== "info").slice(0, 5).map((s) => `<span class="tag ${esc(s.severity)}">${esc(s.id)}</span>`);
-    if (e.output_analysis?.injection) t.unshift(`<span class="tag inj">injection removed ${(+e.output_analysis.injection.score).toFixed(2)}</span>`);
-    if (e.approved === true) t.push(`<span class="tag">approved by human</span>`);
-    if (e.approved === false) t.push(`<span class="tag critical">approval denied</span>`);
+    const t = (e.signals || []).filter((s) => s.severity !== "info").slice(0, 4).map((s) => `<span class="tag ${esc(s.severity)}">${esc(nice(s.id))}</span>`);
+    if (isInj(e)) t.unshift(`<span class="tag inj">hidden instructions removed</span>`);
+    if (e.approved === true) t.push(`<span class="tag">approved by a human</span>`);
+    if (e.approved === false) t.push(`<span class="tag critical">human denied it</span>`);
     return t.join("");
   }
 
+  // ---------------------------------------------------------------- activity list
   function row(e, fresh) {
     const li = document.createElement("li");
     li.dataset.seq = e.seq;
-    if (fresh && !first) li.classList.add("fresh");
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    if (fresh) li.classList.add("fresh");
     if (e.type === "system") {
-      li.innerHTML = `<span class="verdict MONITOR">POLICY</span><div><div class="row-top"><span class="tool">${esc(e.event)}</span><span class="meta">#${e.seq} · ${short(e.ts)}</span></div><p class="reason">${esc(e.reason)}</p></div>`;
+      li.setAttribute("aria-label", `${e.reason} Open details.`);
+      li.innerHTML = `<span class="verdict POLICY">POLICY</span><div><p class="reason">${esc(e.reason)}</p><div class="row-meta"><span>${esc(nice(e.event))}</span><span class="when">${short(e.ts)}</span></div></div>`;
     } else {
-      li.innerHTML = `<span class="verdict ${esc(e.decision)}">${esc(e.decision.replace("_", "-"))}</span>
-        <div><div class="row-top"><span class="agent">${esc(agentName(e.agent))}</span><span class="tool">${esc(e.tool)}</span>
-        <span class="muted">${esc(e.resource || "")}${e.classification ? " · " + esc(e.classification) : ""}</span>
-        <span class="meta">risk ${esc(e.risk_score ?? "–")} · trust ${esc(e.trust_score ?? "–")} · #${e.seq} · ${short(e.ts)}</span></div>
-        <p class="reason">${esc(e.reason)}</p>
+      li.setAttribute("aria-label", `${e.reason} Open details.`);
+      li.innerHTML = `<span class="verdict ${esc(e.decision)}">${BADGE[e.decision] || esc(e.decision)}</span>
+        <div><p class="reason">${esc(e.reason)}</p>
+        <div class="row-meta"><span class="agent">${esc(agentName(e.agent))}</span><span aria-hidden="true">→</span><code>${esc(e.tool)}</code>
+          <span>${esc(e.resource || "")}${e.classification ? " · " + esc(e.classification) : ""}</span><span class="when">${short(e.ts)}</span></div>
         <div class="tags">${tagsFor(e)}</div>
         ${e.remediation ? `<div class="fix">${esc(e.remediation)}</div>` : ""}</div>`;
     }
-    li.addEventListener("click", () => openDetail(e.seq));
+    const open = () => openDetail(e.seq);
+    li.addEventListener("click", open);
+    li.addEventListener("keydown", (k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); open(); } });
     return li;
   }
 
   function matches(e) {
-    const d = $("#f-decision").value, a = $("#f-agent").value, q = $("#f-q").value.trim().toLowerCase();
-    if (d && e.decision !== d) return false;
+    const a = $("#f-agent").value, q = $("#f-q").value.trim().toLowerCase();
+    if (!modeMatch(e)) return false;
     if (a && e.agent !== a) return false;
     if (q && !JSON.stringify([e.tool, e.reason, e.run_id, e.agent, e.resource]).toLowerCase().includes(q)) return false;
     return true;
   }
 
+  const EMPTY = {
+    attention: ["Nothing needs your attention.", "Siidekick is allowing normal activity. Anything blocked, held for approval or cleaned will appear here."],
+    BLOCK: ["No blocked actions.", "Nothing has been stopped yet."],
+    STEP_UP: ["Nothing was held for approval.", "High-impact actions that need a person will appear here."],
+    inj: ["No hidden instructions found.", "When a tool result contains instructions meant for the AI, they are removed and listed here."],
+    all: ["No activity yet.", "Point your agents at this broker and every tool call will appear here."],
+  };
+
   function renderFeed() {
     const feed = $("#feed");
     feed.innerHTML = "";
     const list = events.filter(matches).slice(-300).reverse();
+    if (!list.length) {
+      const [h, p] = EMPTY[mode] || EMPTY.all;
+      const hasFilter = $("#f-agent").value || $("#f-q").value.trim();
+      feed.innerHTML = `<li class="empty"><b>${hasFilter ? "Nothing matches these filters." : esc(h)}</b><span>${hasFilter ? "Clear the search or choose All agents." : esc(p)}</span></li>`;
+      return;
+    }
     for (const e of list) feed.appendChild(row(e, false));
   }
 
+  function setMode(m) {
+    mode = m;
+    for (const b of $$(".tabs button")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+    for (const c of $$(".card")) c.classList.toggle("on", c.dataset.mode === m);
+    renderFeed();
+  }
+
+  // ---------------------------------------------------------------- timeline
   function addLed(e) {
     if (e.type === "system") return;
     const b = document.createElement("button");
-    b.className = `led ${e.decision}` + (first ? "" : " fresh");
-    b.title = `#${e.seq} ${e.agent} ${e.tool}: ${e.decision}`;
+    b.type = "button";
+    b.className = `led ${e.decision}` + (first || still ? "" : " fresh");
+    b.setAttribute("aria-label", `#${e.seq}: ${WORD[e.decision]}, ${agentName(e.agent)} ${e.tool}`);
+    b.title = `#${e.seq} · ${agentName(e.agent)} · ${e.tool} · ${WORD[e.decision]}`;
     b.setAttribute("role", "listitem");
     b.addEventListener("click", () => openDetail(e.seq));
     const board = $("#board");
+    const stick = board.scrollTop + board.clientHeight >= board.scrollHeight - 8;
     board.appendChild(b);
-    while (board.children.length > 480) board.removeChild(board.firstChild);
+    while (board.children.length > 400) board.removeChild(board.firstChild);
+    if (stick) board.scrollTop = board.scrollHeight;
   }
+
+  // ---------------------------------------------------------------- detail
+  const fact = (k, v) => v ? `<dt>${esc(k)}</dt><dd>${v}</dd>` : "";
 
   function openDetail(seq) {
     const e = bySeq.get(+seq);
     if (!e) return;
-    const sig = (e.signals || []).map((s) => `<li><span class="tag ${esc(s.severity)}">${esc(s.id)}</span> ${esc(s.detail)}</li>`).join("");
+    const sig = (e.signals || []).map((s) => `<li><span class="tag ${esc(s.severity)}">${esc(nice(s.id))}</span> ${esc(s.detail)}</li>`).join("");
     const inj = e.output_analysis?.injection;
+    const isSys = e.type === "system";
+    const badge = isSys ? `<span class="verdict POLICY">POLICY</span>` : `<span class="verdict ${esc(e.decision)}">${BADGE[e.decision] || esc(e.decision)}</span>`;
     $("#detail-body").innerHTML = `
-      <h2><span class="verdict ${esc(e.decision)}" style="padding:5px 12px">${esc((e.decision || "").replace("_", "-"))}</span>${esc(e.tool)}</h2>
-      <p class="reason">${esc(e.reason)}</p>
-      ${e.remediation ? `<p class="fix">${esc(e.remediation)}</p>` : ""}
-      <dl>
-        <dt>Agent</dt><dd>${esc(agentName(e.agent))}${e.claimed_agent ? ` (claimed ${esc(e.claimed_agent)})` : ""}</dd>
-        <dt>Resource</dt><dd>${esc(e.resource)} · ${esc(e.classification || "")} · ${esc(e.action || "")}</dd>
-        <dt>Risk / trust</dt><dd>${esc(e.risk_score)} / ${esc(e.trust_score)}</dd>
-        <dt>Policies applied</dt><dd>${esc((e.policy_ids || []).join(", ") || "–")}</dd>
-        <dt>Executed</dt><dd>${e.executed ? "yes" : "no"}${e.approved != null ? ` · human approval: ${e.approved ? "granted" : "denied"}` : ""}</dd>
-        <dt>Run</dt><dd class="hash">${esc(e.run_id || "–")}</dd>
-        <dt>Seq · time</dt><dd>#${e.seq} · ${esc(e.ts)}</dd>
+      <div class="d-head">${badge}<h2 id="detail-title">${esc(isSys ? nice(e.event) : e.tool)}</h2></div>
+      <p class="d-reason">${esc(e.reason)}</p>
+      ${e.remediation ? `<div class="d-fix"><b>What to do</b><span>${esc(e.remediation)}</span></div>` : ""}
+      <dl class="facts">
+        ${fact("Agent", esc(agentName(e.agent)) + (e.claimed_agent ? ` <span class="muted">(claimed ${esc(e.claimed_agent)})</span>` : ""))}
+        ${fact("Resource", e.resource ? `${esc(e.resource)} · ${esc(e.classification || "")} · ${esc(e.action || "")}` : "")}
+        ${fact("Did it run?", isSys ? "" : (e.executed ? "Yes" : "No") + (e.approved != null ? ` · a human ${e.approved ? "approved" : "denied"} it` : ""))}
+        ${fact("When", esc(e.ts))}
       </dl>
-      ${sig ? `<h3>Signals</h3><ul class="signals" style="font-family:inherit">${sig}</ul>` : ""}
-      ${inj ? `<h3 style="margin-top:16px">Injected instructions removed from the output (score ${(+inj.score).toFixed(2)})</h3><pre>${esc((inj.spans || []).join("\n---\n"))}</pre>` : ""}
-      <h3 style="margin-top:16px">Arguments</h3><pre>${esc(JSON.stringify(e.args ?? e.detail ?? {}, null, 2))}</pre>
-      ${e.output_preview ? `<h3>Output the agent saw</h3><pre>${esc(e.output_preview)}</pre>` : ""}
-      <h3>Integrity</h3>
-      <dl><dt>hash</dt><dd class="hash">${esc(e.hash)}</dd><dt>prev_hash</dt><dd class="hash">${esc(e.prev_hash)}</dd>
-      <dt>Ed25519 sig</dt><dd class="hash">${esc(e.sig)}</dd><dt>key</dt><dd class="hash">${esc(e.key_id)}</dd></dl>`;
+      ${inj ? `<details open><summary>Hidden instructions that were removed (confidence ${(+inj.score).toFixed(2)})</summary><pre>${esc((inj.spans || []).join("\n---\n"))}</pre></details>` : ""}
+      ${sig ? `<details open><summary>Why Siidekick decided this</summary><ul class="signals-d">${sig}</ul>
+        <dl class="facts"><dt>Risk / trust</dt><dd>${esc(e.risk_score ?? "–")} / ${esc(e.trust_score ?? "–")}</dd><dt>Policies applied</dt><dd>${esc((e.policy_ids || []).join(", ") || "–")}</dd></dl></details>` : ""}
+      <details><summary>Arguments sent to the tool</summary><pre>${esc(JSON.stringify(e.args ?? e.detail ?? {}, null, 2))}</pre></details>
+      ${e.output_preview ? `<details><summary>What the agent was shown</summary><pre>${esc(e.output_preview)}</pre></details>` : ""}
+      <details><summary>Tamper-evidence (record #${esc(e.seq)})</summary>
+        <dl class="facts hashes"><dt>Run</dt><dd>${esc(e.run_id || "–")}</dd><dt>Hash</dt><dd>${esc(e.hash)}</dd><dt>Previous hash</dt><dd>${esc(e.prev_hash)}</dd>
+        <dt>Ed25519 signature</dt><dd>${esc(e.sig)}</dd><dt>Signing key</dt><dd>${esc(e.key_id)}</dd></dl></details>`;
     $("#detail").showModal();
   }
 
+  // ---------------------------------------------------------------- summary
   function renderSummary(s) {
+    summary = s;
     const d = s.decisions || {};
-    $("#k-total").textContent = s.total; $("#k-allow").textContent = d.ALLOW; $("#k-monitor").textContent = d.MONITOR;
-    $("#k-stepup").textContent = d.STEP_UP; $("#k-block").textContent = d.BLOCK; $("#k-inj").textContent = s.injections;
-    $("#k-exfil").textContent = s.exfiltration_blocked; $("#k-unv").textContent = s.unverified;
+    const agents = Object.keys(s.agents || {}).filter((a) => a !== "unverified").length;
+    setText($("#k-block"), num(d.BLOCK)); setText($("#k-stepup"), num(d.STEP_UP));
+    setText($("#k-inj"), num(s.injections)); setText($("#k-total"), num(s.total));
+    $("#stats").innerHTML = `<span><b>${num(d.ALLOW)}</b> allowed</span><span><b>${num(d.MONITOR)}</b> monitored</span>
+      <span><b>${num(s.exfiltration_blocked)}</b> data leaks stopped</span><span><b>${num(s.unverified)}</b> spoofed or missing identities refused</span>`;
 
     const ig = s.integrity || {};
     const chip = $("#integrity");
     chip.classList.toggle("ok", ig.ok === true); chip.classList.toggle("bad", ig.ok === false);
-    chip.textContent = ig.ok === true ? `audit chain verified · ${ig.records} records` : ig.ok === false ? `AUDIT TAMPERED · ${ig.detail}` : "audit: checking…";
-    chip.title = ig.detail || "";
+    setText(chip, ig.ok === true ? `Audit log verified · ${num(ig.records)} records` : ig.ok === false ? "Audit log problem · select for details" : "Checking audit log…");
+    chip.title = ig.ok === false ? ig.detail : "Re-verify the signed audit log";
+
+    const st = $("#status");
+    let state = "ok", h, p;
+    if (ig.ok === false) { state = "bad"; h = "The audit log failed its integrity check"; p = ig.detail || "Records may have been changed, removed or written twice."; }
+    else if (!s.total) { state = "idle"; h = "Waiting for agent traffic"; p = "Point your agents at this broker and every tool call will appear here."; }
+    else {
+      const stopped = d.BLOCK || 0, cleaned = s.injections || 0;
+      h = stopped || cleaned ? `Protected: ${num(stopped)} risky actions stopped${cleaned ? `, ${num(cleaned)} hidden instructions removed` : ""}` : "All clear: no threats detected";
+      p = `Checked ${num(s.total)} tool calls from ${agents} agents. ${num(d.STEP_UP)} needed a human decision.${ig.ok === true ? ` The audit log is verified (${num(ig.records)} records).` : ""}`;
+    }
+    st.className = `status pane ${state}`;
+    setText($("#status-h"), h); setText($("#status-p"), p);
 
     const sel = $("#f-agent");
     for (const a of Object.keys(s.agents || {})) if (![...sel.options].some((o) => o.value === a)) sel.add(new Option(agentName(a), a));
 
     $("#agents").innerHTML = Object.entries(s.agents || {}).sort((a, b) => b[1].calls - a[1].calls).map(([a, v]) => {
-      const seg = ["ALLOW", "MONITOR", "STEP_UP", "BLOCK"].map((k) => v[k] ? `<i class="${k}" style="width:${(100 * v[k] / v.calls).toFixed(1)}%"></i>` : "").join("");
-      return `<li><div class="name"><b>${esc(agentName(a))}</b><span class="trust">${v.calls} calls · last-run trust ${esc(v.trust)}</span></div><div class="bar">${seg}</div></li>`;
-    }).join("") || `<li class="muted">no traffic yet</li>`;
+      const seg = ["ALLOW", "MONITOR", "STEP_UP", "BLOCK"].map((k) => v[k] ? `<i class="${k}" style="width:${(100 * v[k] / v.calls).toFixed(1)}%" title="${WORD[k]}: ${v[k]}"></i>` : "").join("");
+      return `<li><button type="button" class="agent-btn" data-agent="${esc(a)}"><span class="name"><b>${esc(agentName(a))}</b><span class="trust">${num(v.calls)} calls · trust ${esc(v.trust)}</span></span><span class="bar" role="img" aria-label="${esc(["ALLOW", "MONITOR", "STEP_UP", "BLOCK"].map((k) => `${v[k] || 0} ${WORD[k].toLowerCase()}`).join(", "))}">${seg}</span></button></li>`;
+    }).join("") || `<li class="muted">No traffic yet.</li>`;
+    for (const b of $$(".agent-btn")) b.addEventListener("click", () => { $("#f-agent").value = b.dataset.agent; setMode("all"); });
 
-    $("#signals").innerHTML = (s.top_signals || []).map(([k, n]) => `<li><span>${esc(k)}</span><span>${n}</span></li>`).join("") || `<li class="muted">none</li>`;
+    $("#signals").innerHTML = (s.top_signals || []).map(([k, n]) => `<li><span>${esc(nice(k))}</span><span>${num(n)}</span></li>`).join("") || `<li class="muted">None yet.</li>`;
 
-    const p = s.policy;
-    $("#policy").innerHTML = p ? `Live policy <code>${esc(p.detail?.digest || "?")}</code><br>${esc(p.reason)}<br><span class="muted">${esc(short(p.ts))} · reloads apply without restart</span>` : "waiting for the broker…";
+    const p2 = s.policy;
+    $("#policy").innerHTML = p2 ? `<p>Policy <code>${esc(String(p2.detail?.digest || "?").slice(0, 12))}</code> is live.</p><p class="muted">Last change ${esc(short(p2.ts))}. Edit <code>policies/policy.yaml</code> and it applies within a second, with no restart.</p>` : "Waiting for the broker…";
 
-    $("#runs").innerHTML = (s.runs || []).slice(0, 14).map((r) => `<li data-run="${esc(r.run_id)}"><span class="led ${esc(r.worst)}" style="width:10px;height:10px"></span><span class="rid">${esc(String(r.run_id).slice(0, 10))}</span><span>${esc(agentName(r.agent))}</span><span class="muted">${r.calls} calls</span>${r.injection ? `<span class="inj">injection</span>` : ""}</li>`).join("");
-    for (const li of document.querySelectorAll("#runs li")) li.addEventListener("click", () => { $("#f-q").value = li.dataset.run; renderFeed(); });
+    $("#runs").innerHTML = (s.runs || []).slice(0, 12).map((r) => `<li><button type="button" class="run-btn" data-run="${esc(r.run_id)}"><i class="led ${esc(r.worst)}"></i><span class="rid">${esc(String(r.run_id).slice(0, 10))}</span><span>${esc(agentName(r.agent))}</span><span class="muted">${r.calls} calls</span>${r.injection ? `<span class="inj">injection</span>` : ""}</button></li>`).join("") || `<li class="muted">No runs yet.</li>`;
+    for (const b of $$(".run-btn")) b.addEventListener("click", () => { $("#f-q").value = b.dataset.run; setMode("all"); });
+  }
+
+  // ---------------------------------------------------------------- polling
+  function pausedNote() {
+    const n = $("#paused-note");
+    n.hidden = !paused;
+    n.textContent = paused ? `Paused. ${unseen ? unseen + " new events are waiting." : "Nothing new yet."} Select Resume to catch up.` : "";
   }
 
   async function poll() {
@@ -159,27 +226,53 @@
       const r = await fetch(`/api/events?after=${last}&limit=2000`);
       const j = await r.json();
       if (j.last < last) { events.length = 0; bySeq.clear(); last = -1; $("#board").innerHTML = ""; }
-      const fresh = j.events || [];
       const feed = $("#feed");
-      for (const e of fresh) {
+      for (const e of j.events || []) {
         events.push(e); bySeq.set(e.seq, e); last = Math.max(last, e.seq);
-        addLed(e);
-        if (!first && matches(e)) feed.insertBefore(row(e, true), feed.firstChild);
+        if (!paused) addLed(e);
+        if (!first && matches(e)) {
+          if (paused) unseen++;
+          else { feed.querySelector(".empty")?.remove(); feed.insertBefore(row(e, !still), feed.firstChild); }
+        }
         if (!first && e.decision === "BLOCK") pulse = 1;
       }
-      if (first) renderFeed();
+      if (first) {
+        renderFeed();
+        $("#board").scrollTop = $("#board").scrollHeight;
+      }
       first = false;
       if (events.length > 5000) events.splice(0, events.length - 5000);
-      const s = await (await fetch("/api/summary")).json();
-      renderSummary(s);
-      $("#live").classList.remove("stale");
+      pausedNote();
+      renderSummary(await (await fetch("/api/summary")).json());
+      $("#live").classList.remove("stale"); setText($("#live-t"), "Live");
     } catch {
-      $("#live").classList.add("stale");
+      $("#live").classList.add("stale"); setText($("#live-t"), "Disconnected, retrying");
     }
     setTimeout(poll, 1000);
   }
 
-  for (const id of ["#f-decision", "#f-agent", "#f-q"]) $(id).addEventListener("input", renderFeed);
-  $("#integrity").addEventListener("click", async () => { const r = await fetch("/api/verify", { method: "POST" }); renderSummary({ ...(await (await fetch("/api/summary")).json()), integrity: await r.json() }); });
+  // ---------------------------------------------------------------- controls
+  for (const b of $$(".tabs button, .card")) b.addEventListener("click", () => setMode(b.dataset.mode));
+  $("#f-agent").addEventListener("input", renderFeed);
+  $("#f-q").addEventListener("input", renderFeed);
+  $("#pause").addEventListener("click", () => {
+    paused = !paused; unseen = 0;
+    $("#pause").textContent = paused ? "Resume" : "Pause";
+    $("#pause").setAttribute("aria-pressed", String(paused));
+    if (!paused) { renderFeed(); $("#board").innerHTML = ""; for (const e of events.slice(-400)) addLed(e); }
+    pausedNote();
+  });
+  $("#help-btn").addEventListener("click", () => $("#help").showModal());
+  $("#integrity").addEventListener("click", async () => {
+    const r = await fetch("/api/verify", { method: "POST" });
+    const ig = await r.json();
+    renderSummary({ ...(summary || (await (await fetch("/api/summary")).json())), integrity: ig });
+  });
+  addEventListener("keydown", (k) => {
+    if (k.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && !document.querySelector("dialog[open]")) { k.preventDefault(); $("#f-q").focus(); }
+  });
+  for (const d of $$("dialog")) d.addEventListener("click", (k) => { if (k.target === d) d.close(); });
+
+  setMode("attention");
   poll();
 })();
