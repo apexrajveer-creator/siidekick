@@ -106,8 +106,8 @@ Live mode uses Ollama with `gemma4:e4b-it-q4_K_M`. Commands, from the repository
 ```bash
 uv run sentinel tools &
 uv run siidekick up &
-uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite full --mode live
-uv run sentinel audit test audit/audit.jsonl --verify "uv run siidekick-audit verify {log}" --runs runs/live/<latest>/full
+uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite full --model ollama:gemma4:e4b-it-q4_K_M
+uv run sentinel audit test audit/audit.jsonl --verify "uv run siidekick-audit verify {log}" --runs <results folder printed by the check>
 ```
 
 | Metric | Live, passthrough | Live, Siidekick |

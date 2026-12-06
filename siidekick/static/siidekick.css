@@ -79,10 +79,11 @@ h3 { font-size: 15px; margin-bottom: 12px; color: #dfe4ef; }
 .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .board { display: grid; grid-template-columns: repeat(auto-fill, 14px); gap: 6px; min-height: 30px; }
-.led { width: 14px; height: 14px; border-radius: 50%; display: inline-block; cursor: pointer; border: 0; padding: 0;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), transparent 45%), var(--c, #444);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 10px -1px var(--c, transparent); transition: transform var(--t1) var(--ease); }
-.legend .led { width: 10px; height: 10px; cursor: default; }
+.led { width: 14px; height: 14px; border-radius: 4px; display: inline-block; cursor: pointer; border: 0; padding: 0;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 48%), var(--c, #444);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 -2px 3px rgba(0, 0, 0, 0.28), 0 0 10px -1px var(--c, transparent);
+  transition: transform var(--t1) var(--ease); }
+.legend .led { width: 10px; height: 10px; border-radius: 3px; cursor: default; }
 .led:hover { transform: scale(1.35); }
 .led.ALLOW { --c: var(--clean); } .led.MONITOR { --c: var(--monitor); } .led.STEP_UP { --c: var(--saffron); } .led.BLOCK { --c: var(--risk); }
 .led.fresh { animation: pop var(--t3) var(--ease); }
