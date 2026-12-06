@@ -1,6 +1,6 @@
 # Siidekick: Supplementary Index
 
-**Team Schrödinger's Code** · Repository `<GitHub URL>` · Commit `<SHA>` · Tag `<v1.0-round1>`
+**Team Schrödinger's Code** · Repository `https://github.com/apexrajveer-creator/siidekick` · Commit `f206fa8` · Tag `v1.0-round1`
 
 | Deliverable | Where |
 |---|---|
