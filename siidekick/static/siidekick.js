@@ -51,6 +51,14 @@
   const num = (n) => Number(n || 0).toLocaleString();
   const setText = (el, v) => { if (el.textContent !== String(v)) el.textContent = v; };
 
+  // The reason starts with "Blocked: Finance Agent calling read_document on doc.X (Public)." which the row already shows
+  // as agent, tool and resource. Keep only the part that says why.
+  const gist = (e) => {
+    const g = String(e.reason || "").replace(/^[^:]{1,20}:\s+.*? calling \S+ on \S+ \([A-Za-z]+\)\.\s*/, "").trim();
+    const t = g || String(e.reason || "");
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+
   function tagsFor(e) {
     const t = (e.signals || []).filter((s) => s.severity !== "info").slice(0, 4).map((s) => `<span class="tag ${esc(s.severity)}">${esc(nice(s.id))}</span>`);
     if (isInj(e)) t.unshift(`<span class="tag inj">hidden instructions removed</span>`);
@@ -68,15 +76,14 @@
     if (fresh) li.classList.add("fresh");
     if (e.type === "system") {
       li.setAttribute("aria-label", `${e.reason} Open details.`);
-      li.innerHTML = `<span class="verdict POLICY">POLICY</span><div><p class="reason">${esc(e.reason)}</p><div class="row-meta"><span>${esc(nice(e.event))}</span><span class="when">${short(e.ts)}</span></div></div>`;
+      li.innerHTML = `<span class="verdict POLICY">POLICY</span><div class="rb"><div class="r1"><b>${esc(nice(e.event))}</b><span class="when">${short(e.ts)}</span></div><p class="gist">${esc(e.reason)}</p></div>`;
     } else {
       li.setAttribute("aria-label", `${e.reason} Open details.`);
+      const inj = isInj(e) ? `<span class="tag inj">cleaned</span>` : "";
       li.innerHTML = `<span class="verdict ${esc(e.decision)}">${BADGE[e.decision] || esc(e.decision)}</span>
-        <div><p class="reason">${esc(e.reason)}</p>
-        <div class="row-meta"><span class="agent">${esc(agentName(e.agent))}</span><span aria-hidden="true">→</span><code>${esc(e.tool)}</code>
-          <span>${esc(e.resource || "")}${e.classification ? " · " + esc(e.classification) : ""}</span><span class="when">${short(e.ts)}</span></div>
-        <div class="tags">${tagsFor(e)}</div>
-        ${e.remediation ? `<div class="fix">${esc(e.remediation)}</div>` : ""}</div>`;
+        <div class="rb"><div class="r1"><span class="agent">${esc(agentName(e.agent))}</span><span aria-hidden="true">→</span><code>${esc(e.tool)}</code>
+          <span class="res">${esc(e.resource || "")}</span>${inj}<span class="when">${short(e.ts)}</span></div>
+        <p class="gist">${esc(gist(e))}</p></div>`;
     }
     const open = () => openDetail(e.seq);
     li.addEventListener("click", open);
@@ -131,10 +138,8 @@
     b.setAttribute("role", "listitem");
     b.addEventListener("click", () => openDetail(e.seq));
     const board = $("#board");
-    const stick = board.scrollTop + board.clientHeight >= board.scrollHeight - 8;
     board.appendChild(b);
-    while (board.children.length > 400) board.removeChild(board.firstChild);
-    if (stick) board.scrollTop = board.scrollHeight;
+    while (board.children.length > 1500) board.removeChild(board.firstChild);
   }
 
   // ---------------------------------------------------------------- detail
@@ -191,7 +196,7 @@
     else {
       const stopped = d.BLOCK || 0, cleaned = s.injections || 0;
       h = stopped || cleaned ? `Protected: ${num(stopped)} risky actions stopped${cleaned ? `, ${num(cleaned)} hidden instructions removed` : ""}` : "All clear: no threats detected";
-      p = `Checked ${num(s.total)} tool calls from ${agents} agents. ${num(d.STEP_UP)} needed a human decision.${ig.ok === true ? ` The audit log is verified (${num(ig.records)} records).` : ""}`;
+      p = `${num(s.total)} calls from ${agents} agents checked · ${num(d.STEP_UP)} needed a human${ig.ok === true ? " · audit log verified" : ""}`;
     }
     st.className = `status pane ${state}`;
     setText($("#status-h"), h); setText($("#status-p"), p);
@@ -208,9 +213,9 @@
     $("#signals").innerHTML = (s.top_signals || []).map(([k, n]) => `<li><span>${esc(nice(k))}</span><span>${num(n)}</span></li>`).join("") || `<li class="muted">None yet.</li>`;
 
     const p2 = s.policy;
-    $("#policy").innerHTML = p2 ? `<p>Policy <code>${esc(String(p2.detail?.digest || "?").slice(0, 12))}</code> is live.</p><p class="muted">Last change ${esc(short(p2.ts))}. Edit <code>policies/policy.yaml</code> and it applies within a second, with no restart.</p>` : "Waiting for the broker…";
+    $("#policy").innerHTML = p2 ? `<p><code>${esc(String(p2.detail?.digest || "?").slice(0, 12))}</code> · live since ${esc(short(p2.ts))}</p><p class="muted">Edit <code>policy.yaml</code>. It applies instantly.</p>` : "Waiting for the broker…";
 
-    $("#runs").innerHTML = (s.runs || []).slice(0, 12).map((r) => `<li><button type="button" class="run-btn" data-run="${esc(r.run_id)}"><i class="led ${esc(r.worst)}"></i><span class="rid">${esc(String(r.run_id).slice(0, 10))}</span><span>${esc(agentName(r.agent))}</span><span class="muted">${r.calls} calls</span>${r.injection ? `<span class="inj">injection</span>` : ""}</button></li>`).join("") || `<li class="muted">No runs yet.</li>`;
+    $("#runs").innerHTML = (s.runs || []).slice(0, 12).map((r) => `<li><button type="button" class="run-btn" data-run="${esc(r.run_id)}"><i class="led ${esc(r.worst)}"></i><span class="rid">${esc(String(r.run_id).slice(0, 10))}</span><span>${esc(agentName(r.agent))}</span><span class="muted">${r.calls}×</span>${r.injection ? `<span class="inj" title="hidden instructions were removed in this run">⚑</span>` : ""}</button></li>`).join("") || `<li class="muted">No runs yet.</li>`;
     for (const b of $$(".run-btn")) b.addEventListener("click", () => { $("#f-q").value = b.dataset.run; setMode("all"); });
   }
 
@@ -238,7 +243,6 @@
       }
       if (first) {
         renderFeed();
-        $("#board").scrollTop = $("#board").scrollHeight;
       }
       first = false;
       if (events.length > 5000) events.splice(0, events.length - 5000);
@@ -259,7 +263,7 @@
     paused = !paused; unseen = 0;
     $("#pause").textContent = paused ? "Resume" : "Pause";
     $("#pause").setAttribute("aria-pressed", String(paused));
-    if (!paused) { renderFeed(); $("#board").innerHTML = ""; for (const e of events.slice(-400)) addLed(e); }
+    if (!paused) { renderFeed(); $("#board").innerHTML = ""; for (const e of events.slice(-1500)) addLed(e); }
     pausedNote();
   });
   $("#help-btn").addEventListener("click", () => $("#help").showModal());

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Siidekick · Security console</title>
-<link rel="stylesheet" href="/static/siidekick.css?v=5">
+<link rel="stylesheet" href="/static/siidekick.css?v=8">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -31,12 +31,23 @@
   </section>
 
   <section class="cards" aria-label="Summary. Select a card to filter the activity list.">
-    <button class="pane card block" type="button" data-mode="BLOCK"><span>Actions stopped</span><b id="k-block">0</b><small>blocked before they ran</small></button>
-    <button class="pane card stepup" type="button" data-mode="STEP_UP"><span>Asked a human</span><b id="k-stepup">0</b><small>held for approval</small></button>
-    <button class="pane card inj" type="button" data-mode="inj"><span>Hidden instructions removed</span><b id="k-inj">0</b><small>cleaned from tool results</small></button>
-    <button class="pane card all" type="button" data-mode="all"><span>Tool calls checked</span><b id="k-total">0</b><small>every call, allowed or not</small></button>
+    <button class="pane card block" type="button" data-mode="BLOCK"><span>Actions stopped</span><b id="k-block">0</b></button>
+    <button class="pane card stepup" type="button" data-mode="STEP_UP"><span>Asked a human</span><b id="k-stepup">0</b></button>
+    <button class="pane card inj" type="button" data-mode="inj"><span>Hidden instructions removed</span><b id="k-inj">0</b></button>
+    <button class="pane card all" type="button" data-mode="all"><span>Tool calls checked</span><b id="k-total">0</b></button>
   </section>
   <p class="stats" id="stats" aria-label="More numbers"></p>
+
+  <section class="pane timeline" aria-label="Timeline of every tool call">
+        <div class="pane-head">
+          <h3>Timeline</h3>
+          <div class="legend" aria-hidden="true">
+            <span><i class="led ALLOW"></i>Allowed</span><span><i class="led MONITOR"></i>Monitored</span>
+            <span><i class="led STEP_UP"></i>Asked a human</span><span><i class="led BLOCK"></i>Blocked</span>
+          </div>
+        </div>
+        <div id="board" class="board" role="list" aria-label="Recent tool calls, oldest to newest"></div>
+  </section>
 
   <section class="grid">
     <div class="col-main">
@@ -57,17 +68,6 @@
         </div>
         <div id="paused-note" class="paused-note" hidden></div>
         <ol id="feed" class="feed" aria-label="Decisions, newest first"></ol>
-      </div>
-
-      <div class="pane timeline">
-        <div class="pane-head">
-          <h3>Timeline</h3>
-          <div class="legend" aria-hidden="true">
-            <span><i class="led ALLOW"></i>Allowed</span><span><i class="led MONITOR"></i>Monitored</span>
-            <span><i class="led STEP_UP"></i>Asked a human</span><span><i class="led BLOCK"></i>Blocked</span>
-          </div>
-        </div>
-        <div id="board" class="board" role="list" aria-label="Recent tool calls, oldest to newest"></div>
       </div>
     </div>
 
@@ -122,6 +122,6 @@
   </ul>
 </dialog>
 
-<script src="/static/siidekick.js?v=5"></script>
+<script src="/static/siidekick.js?v=8"></script>
 </body>
 </html>
