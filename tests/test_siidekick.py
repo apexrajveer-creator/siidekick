@@ -283,3 +283,21 @@ def test_policy_hot_reload_and_bad_edit_kept(tmp_path):
     os.utime(p, (time.time() + 5, time.time() + 5))
     assert store.current().grant("support", "web_fetch")[0] == "allow"  # last good policy kept
     assert events[-1]["event"] == "policy_reload_failed"
+
+
+def test_failed_head_write_does_not_repeat_seq(tmp_path, monkeypatch):
+    """Regression: a head-file error after the record was written must not make the next record reuse its seq."""
+    a = AuditLog(tmp_path / "a.jsonl", tmp_path / "keys" / "k.pem")
+    a.append({"run_id": "r", "agent": "hr", "tool": "x", "decision": "ALLOW", "reason": "one"})
+    real = a._write_head
+
+    def boom(seq, h):
+        raise OSError("head locked")
+
+    monkeypatch.setattr(a, "_write_head", boom)
+    with pytest.raises(OSError):
+        a.append({"run_id": "r", "agent": "hr", "tool": "x", "decision": "ALLOW", "reason": "two"})
+    monkeypatch.setattr(a, "_write_head", real)
+    a.append({"run_id": "r", "agent": "hr", "tool": "x", "decision": "ALLOW", "reason": "three"})
+    a.close()
+    assert verify(tmp_path / "a.jsonl").ok

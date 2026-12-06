@@ -22,7 +22,9 @@ import base64
 import hashlib
 import json
 import os
+import sys
 import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -182,16 +184,26 @@ class AuditLog:
                 f.write(line + "\n")
                 f.flush()
                 os.fsync(f.fileno())
-            self._write_head(rec["seq"], h)
+            # The record is durable: advance the chain NOW. If anything after this line fails, the next record must
+            # still get a fresh seq (a repeated seq would fork the chain).
             self.seq += 1
             self.prev = h
+            self._write_head(rec["seq"], h)
             return rec
 
     def _write_head(self, seq: int, h: str) -> None:
         sig = base64.b64encode(self.key.sign(head_payload(seq, h))).decode()
         tmp = self.head_path.with_suffix(self.head_path.suffix + ".tmp")
         tmp.write_text(json.dumps({"seq": seq, "hash": h, "key_id": self.key_id, "sig": sig}))
-        os.replace(tmp, self.head_path)
+        # On Windows os.replace fails while another process (the dashboard verifier) has the head open; wait it out.
+        for attempt in range(200):
+            try:
+                os.replace(tmp, self.head_path)
+                return
+            except PermissionError:
+                time.sleep(0.005 * min(attempt + 1, 10))
+        print(f"siidekick: could not update {self.head_path.name} (kept chain intact; next record retries)",
+              file=sys.stderr, flush=True)
 
 
 # --------------------------------------------------------------------------------------------- verification
