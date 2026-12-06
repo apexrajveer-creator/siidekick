@@ -151,16 +151,16 @@ button { font: inherit; color: inherit; }
 .timeline .pane-head { margin-bottom: 10px; }
 .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
-.board { display: grid; grid-template-columns: repeat(auto-fill, 14px); gap: 4px; padding: 2px; }
+.board { contain: layout paint; display: grid; grid-template-columns: repeat(auto-fill, 14px); gap: 4px; padding: 2px; }
 .led { width: 14px; height: 14px; border-radius: 4px; display: inline-grid; place-items: center; cursor: pointer; border: 0; padding: 0; margin: 0; font: 800 10px/1 var(--mono); color: rgba(0, 0, 0, 0.66);
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 48%), var(--c, #444);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 -2px 3px rgba(0, 0, 0, 0.28), 0 0 8px -2px var(--c, transparent);
-  transition: transform var(--t1) var(--ease); }
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 -2px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 90ms ease-out; }
 /* routine traffic fades back; stops and human decisions carry a symbol so colour is never the only cue */
 .board .led.ALLOW { opacity: 0.4; } .board .led.MONITOR { opacity: 0.6; }
 .led.STEP_UP::after { content: "!"; } .led.BLOCK::after { content: "×"; font-size: 12px; margin-top: -1px; }
 .legend .led { cursor: default; }
-.led:hover { transform: scale(1.35); opacity: 1 !important; position: relative; z-index: 2; }
+.led:hover, .led:focus-visible { transform: scale(1.4); opacity: 1 !important; position: relative; z-index: 2; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 10px var(--c); }
 .led.ALLOW { --c: var(--clean); } .led.MONITOR { --c: var(--monitor); } .led.STEP_UP { --c: var(--saffron); } .led.BLOCK { --c: var(--risk); }
 .led.fresh { animation: pop var(--t3) var(--ease); }
 @keyframes pop { from { transform: scale(2.2); filter: brightness(2); } to { transform: scale(1); filter: none; } }
@@ -222,3 +222,6 @@ button { font: inherit; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .verdict, .led, .tag { border: 1px solid CanvasText; } }
+
+/* Performance: the big timeline sits on a solid glass tint instead of a live blur, so hovering a square repaints only that square. */
+.timeline { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(180deg, rgba(20, 26, 44, 0.78), rgba(10, 13, 24, 0.82)); }

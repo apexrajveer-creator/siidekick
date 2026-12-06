@@ -33,7 +33,9 @@
       ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 6.283); ctx.fill();
     }
     pulse *= 0.95;
-    if (!still) setTimeout(() => requestAnimationFrame(frame), 33);
+    // The field only drifts slowly, so ~8 fps looks identical and keeps the glass panes from re-blurring 30 times a second.
+    if (!still && !document.hidden) setTimeout(() => requestAnimationFrame(frame), pulse > 0.05 ? 50 : 120);
+    else if (!still) document.addEventListener("visibilitychange", () => requestAnimationFrame(frame), { once: true });
   }
   addEventListener("resize", resize);
   resize(); requestAnimationFrame(frame);
