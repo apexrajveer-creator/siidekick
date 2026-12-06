@@ -68,6 +68,8 @@ try {
     Write-Host "after, same running broker:"
     & $py scripts/call.py finance read_document doc_id=DOC-120 | Select-Object -First 2
     & $py scripts/call.py hr read_document doc_id=DOC-120 | Select-Object -First 1
+    # put the real policy back right away (the broker hot-reloads it), so the repo is never left modified
+    Move-Item -Force policies/policy.yaml.demo-backup policies/policy.yaml
 
     Say "7/7  Tamper detection: rewrite a BLOCK as ALLOW and recompute its SHA-256"
     foreach ($ext in "", ".pub", ".head") { Copy-Item "audit/audit.jsonl$ext" ".demo/tampered.jsonl$ext" }
