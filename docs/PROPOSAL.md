@@ -1,7 +1,7 @@
 # Siidekick: Technical Proposal
 
 **ZeroTrust AI: Securing the Agentic Enterprise** · Techfest 2026-27, IIT Bombay × Zscaler<br>
-**Team Echelon**: Rajveer Raj · Repository: `https://github.com/apexrajveer-creator/siidekick` · Tag `v1.0-round1` · MIT licence
+**Team Echelon**: Rajveer Raj, Ojas Ashish Kulkarni · Repository: `https://github.com/apexrajveer-creator/siidekick` · Tag `v1.0-round1` · MIT licence
 
 ## 1. The problem, in one question
 

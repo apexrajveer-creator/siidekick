@@ -137,6 +137,6 @@ resource_rules:
 
 The Sentinel Sandbox and broker kit are by Zscaler (MIT) and build on AgentDojo (MIT, ETH Zurich). The Verhoeff
 checksum and the idea of grounding every explanation in evidence come from our earlier Siidekick code scanner.
-Parts of this code were written with AI assistance (Claude), as the rules allow; the author can explain it.
+Parts of this code were written with AI assistance (Claude), as the rules allow; every team member can explain it.
 
-Team Echelon: Rajveer Raj.
+Team Echelon: Rajveer Raj, Ojas Ashish Kulkarni.
