@@ -19,6 +19,10 @@ if (-not (Test-Path $py)) {
     if (Get-Command uv -ErrorAction SilentlyContinue) { uv sync --quiet }
     else { throw "No .venv found. Install uv (pip install uv) and run: uv sync" }
 }
+$busy = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 8100, 8200, 8300 }
+if ($busy) {
+    throw "Ports 8100/8200/8300 are in use: an earlier demo is still running. Press Ctrl+C in that window (or close it), then run this again."
+}
 New-Item -ItemType Directory -Force .demo | Out-Null
 if (Test-Path audit) { Remove-Item -Recurse -Force audit }
 

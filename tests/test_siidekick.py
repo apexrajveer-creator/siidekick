@@ -21,6 +21,7 @@ def log(tmp_path):
     a = AuditLog(tmp_path / "audit.jsonl", tmp_path / "keys" / "k.pem")
     for i in range(6):
         a.append({"run_id": "r1", "agent": "finance", "tool": f"t{i}", "decision": "ALLOW", "reason": f"call {i}"})
+    a.close()
     return tmp_path / "audit.jsonl"
 
 
@@ -74,6 +75,13 @@ def test_restart_continues_chain(log, tmp_path):
     a = AuditLog(log, tmp_path / "keys" / "k.pem")
     a.append({"run_id": "r2", "agent": "hr", "tool": "x", "decision": "BLOCK", "reason": "after restart"})
     assert verify(log).ok
+
+
+def test_second_writer_is_refused(log, tmp_path):
+    first = AuditLog(log, tmp_path / "keys" / "k.pem")
+    with pytest.raises(RuntimeError, match="already writing"):
+        AuditLog(log, tmp_path / "keys" / "k.pem")
+    first.close()
 
 
 # ------------------------------------------------------------------------------------------------ detection

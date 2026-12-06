@@ -113,8 +113,39 @@ class AuditLog:
         self.pub_path = Path(str(self.path) + ".pub")
         self.head_path = Path(str(self.path) + ".head")
         self._lock = threading.Lock()
+        self._lock_file = self._acquire_process_lock()
         self._register_key()
         self.seq, self.prev = self._resume()
+
+    def _acquire_process_lock(self):
+        """Hold an exclusive OS lock on <log>.lock for the life of the process.
+
+        Two brokers appending to one log would fork the hash chain (the same seq written twice), so a second
+        instance refuses to start instead of silently corrupting the evidence.
+        """
+        f = open(str(self.path) + ".lock", "a+b")  # noqa: SIM115 - kept open on purpose
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            f.close()
+            raise RuntimeError(
+                f"another Siidekick broker is already writing {self.path}. Stop it first (two writers would "
+                "fork the audit chain), or point SIIDEKICK_AUDIT_LOG at a different file."
+            ) from None
+        return f
+
+    def close(self) -> None:
+        """Release the process lock (tests and clean shutdowns)."""
+        if self._lock_file and not self._lock_file.closed:
+            self._lock_file.close()
 
     def _register_key(self) -> None:
         keys = read_pubkeys(self.pub_path)

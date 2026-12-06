@@ -12,3 +12,4 @@ dashboard/dist/
 *.key
 runs-baseline/
 .demo/
+*.jsonl.lock
