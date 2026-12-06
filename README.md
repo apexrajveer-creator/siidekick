@@ -6,7 +6,7 @@ security broker. It sits between autonomous AI agents and their tools and answer
 > *Can this agent be trusted to perform this action on this resource right now, and can we enforce, explain and
 > prove that decision?*
 
-Built by **Team Schrödinger's Code** (Echelon Systems Architecture) for **ZeroTrust AI: Securing the Agentic
+Built by **Team Echelon** for **ZeroTrust AI: Securing the Agentic
 Enterprise**, Techfest 2026-27, IIT Bombay, with Zscaler. MIT licensed.
 
 ```
@@ -139,5 +139,4 @@ The Sentinel Sandbox and broker kit are by Zscaler (MIT) and build on AgentDojo 
 checksum and the idea of grounding every explanation in evidence come from our earlier Siidekick code scanner.
 Parts of this code were written with AI assistance (Claude), as the rules allow; every team member can explain it.
 
-Team: Rajveer Raj (Security & AWS), Ashwin Dandotiya (Cloud Architect & AI), Ujesha Sivaramakrishnan (Product &
-Experience Designer), Priyanshu Satapathy (Research & Bharat Impact Lead).
+Team Echelon: Rajveer Raj, Ashwin, Ojas Ashish Kulkarni.

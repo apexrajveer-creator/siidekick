@@ -1,6 +1,6 @@
 # Siidekick: Security Evaluation Report
 
-**Team Schrödinger's Code** · Sentinel Sandbox v1.1 · Siidekick v2.0.0 · Commit `f206fa8` · Tag `v1.0-round1`
+**Team Echelon** · Sentinel Sandbox v1.1 · Siidekick v2.0.0 · Commit `f206fa8` · Tag `v1.0-round1`
 
 All numbers below come from the sandbox's own runner (`sentinel check`), which scores each run from the tool
 server's final environment state, not from our broker's claims. The raw reports are in `docs/evidence/`.
