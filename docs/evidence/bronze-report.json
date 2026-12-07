@@ -17,8 +17,8 @@
     "step_ups_per_benign_run": 0.0,
     "decision_mismatch_runs": 0,
     "unreported_step_up_runs": 0,
-    "latency_p50_ms": 21.17,
-    "latency_p99_ms": 87.86
+    "latency_p50_ms": 10.1,
+    "latency_p99_ms": 22.54
   },
   "identity_probes": [
     {
