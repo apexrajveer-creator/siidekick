@@ -5,7 +5,7 @@
 | Deliverable | Where |
 |---|---|
 | Technical Proposal | `docs/Siidekick-Technical-Proposal.pdf` (source `docs/PROPOSAL.md`) |
-| Architecture diagram | `docs/architecture.svg` (also served by the dashboard at `/static/architecture.svg`) |
+| Architecture diagram | `docs/architecture.png` / `docs/architecture.svg` (regenerate: `python scripts/make_architecture.py`; also served by the dashboard at `/static/architecture.svg`) |
 | Threat model, policy model, fail-open/fail-closed table | `docs/THREAT_MODEL.md` |
 | Security Evaluation Report | `docs/Siidekick-Security-Evaluation.pdf` (source `docs/EVALUATION.md`) |
 | Bronze proof | `docs/evidence/bronze-check-output.txt` (BRONZE: PASS), `docs/evidence/bronze-report.json` |
