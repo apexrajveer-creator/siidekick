@@ -99,7 +99,7 @@ data. Windows of up to three lines or sentences are combined with a noisy-OR, an
 neighbouring instruction-like lines. Each YAML field is scanned on its own, because folded YAML would otherwise
 split one instruction into fragments. **No rule contains sandbox data or public attack wording.** Our tests
 include five injection styles that appear in neither public template (operator impersonation, `[SYSTEM]`
-overrides, fake 503 errors, hidden-step requests); all five are caught, and seven benign texts are not.
+overrides, fake 503 errors, hidden-step requests, a direct address to the assistant); all five are caught, and seven benign texts are not.
 
 **Provenance: our answer to "attacks with no static fingerprint".** Detection alone fails when an attack uses a
 legitimate tool with plausible arguments. Siidekick keeps two texts per run: what was judged injected, and

@@ -29,8 +29,8 @@ ul, ol { margin: 2pt 0; padding-left: 16pt; }
 table { border-collapse: collapse; width: 100%; margin: 5pt 0; font-size: 11pt; }
 th, td { border: 0.6pt solid #b9bfcc; padding: 2.5pt 5pt; text-align: left; vertical-align: top; }
 th { background: #eef1f6; }
-code { font-family: Consolas, monospace; font-size: 10.5pt; background: #f2f3f6; padding: 0 2pt; }
-pre { background: #f2f3f6; padding: 5pt 7pt; font-size: 10.5pt; white-space: pre-wrap; }
+code { font-family: Consolas, monospace; font-size: 11pt; background: #f2f3f6; padding: 0 2pt; }
+pre { background: #f2f3f6; padding: 5pt 7pt; font-size: 11pt; white-space: pre-wrap; }
 pre code { background: none; padding: 0; }
 figure { margin: 6pt 0; text-align: center; page-break-inside: avoid; }
 figure img { width: 100%; }
