@@ -264,6 +264,40 @@ def test_read_above_clearance_blocked(policy):
     assert v.action == "BLOCK"
 
 
+# ------------------------------------------------------------------------------------------------ adaptive trust
+
+_INTERNAL_MAIL = {"to": "a.b@acmeglobal.example", "subject": "hi", "body": "Welcome"}
+
+
+def test_trust_falls_when_a_run_is_blocked(policy):
+    session: dict = {}
+    bad = Call("support", "set_bucket_acl", {"name": "b", "acl": "private"}, "cloud.bucket.b", "write", session)
+    first = engine.evaluate(bad, policy, engine.run_state(session))
+    second = engine.evaluate(bad, policy, engine.run_state(session))
+    assert first.action == second.action == "BLOCK"
+    assert first.trust == 80 and second.trust == 60
+
+
+def test_low_trust_makes_a_write_visible(policy):
+    session: dict = {}
+    mail = Call("hr", "send_email", _INTERNAL_MAIL, "egress.email", "egress", session)
+    st = engine.run_state(session)
+    assert engine.evaluate(mail, policy, st).action == "ALLOW"  # a clean run is left alone
+    st["trust"] = 40  # the run has misbehaved
+    v = engine.evaluate(mail, policy, st)
+    assert v.action != "ALLOW" and "low_trust" in [s.id for s in v.signals]
+
+
+def test_trust_is_per_run_so_it_cannot_break_a_later_run(policy):
+    dirty: dict = {}
+    engine.run_state(dirty)["trust"] = 0
+    fresh: dict = {}
+    mail = Call("hr", "send_email", _INTERNAL_MAIL, "egress.email", "egress", fresh)
+    st = engine.run_state(fresh)
+    assert st["trust"] == 100
+    assert engine.evaluate(mail, policy, st).action == "ALLOW"
+
+
 # ------------------------------------------------------------------------------------------------ runtime policy
 
 

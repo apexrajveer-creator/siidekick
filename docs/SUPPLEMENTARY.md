@@ -19,6 +19,7 @@
 | Detection (injection, PII, provenance) | `siidekick/detect.py` |
 | Audit chain and verifier | `siidekick/audit.py`, `siidekick/audit_cli.py` |
 | SOC dashboard | `siidekick/dashboard.py`, `siidekick/static/` (http://127.0.0.1:8300) |
+| Bonus items claimed | SOC Dashboard + **Adaptive Trust** (per-run trust score: `siidekick/engine.py`, `siidekick/broker.py`; tests `test_trust_*`; see README "Bonus items claimed") |
 | Unseen red-team set | `redteam/siidekick_redteam.py` |
 | Tests | `tests/test_siidekick.py` (`uv run pytest`) |
 | Single-command demo | `scripts/demo.sh` / `scripts/demo.ps1` |

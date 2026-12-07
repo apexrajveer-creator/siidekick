@@ -124,6 +124,23 @@ resource_rules:
     reason: "Only the HR agent may read DOC-120 from now on."
 ```
 
+## Bonus items claimed
+
+We claim the **Real-Time SOC Dashboard** and **one** other item, **Adaptive Trust**. We claim nothing else.
+
+- **SOC Dashboard** (`:8300`): live agent actions, decisions, risk and trust scores, flagged events, per-agent
+  state and a chain-integrity indicator. Code: `siidekick/dashboard.py`, `siidekick/static/`.
+- **Adaptive Trust:** every run starts at trust 100 and changes with what the run does. A detected injection costs
+  25 and a blocked action costs 20 (`siidekick/broker.py`, `siidekick/engine.py`). Below 60 the run raises a
+  `low_trust` signal, and a write or egress that would have been silently allowed is raised to MONITOR so an
+  analyst sees it. The score is stamped on every audit record and shown per agent on the dashboard. Tests:
+  `tests/test_siidekick.py` (`test_trust_*`). Evidence: in the shipped audit log, 1,334 decisions carry a trust
+  score from 100 down to 30.
+  - **Limits, stated plainly:** trust is scoped to one run on purpose, because the contest rules say state kept
+    across runs must not make legitimate tasks fail, so a bad run never lowers a later run's trust. Its effect
+    is to add visibility and a tighter decision on writes, not to block on its own: blocks and step-ups come
+    from the policy, provenance and data-flow rules.
+
 ## Repository
 
 | Path | Contents |

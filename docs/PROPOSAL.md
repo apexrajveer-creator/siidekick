@@ -176,7 +176,7 @@ unverified log. `sentinel audit test` passes with full coverage.
    live model never reads the attacker's instructions but still sees the payment terms it needs.
 3. **Classification-aware data flow.** Every value carries its source and classification to the egress point.
 4. **Signed, anchored, pinned evidence**, plus a real-time SOC dashboard in Siidekick's liquid-glass UI with a
-   live chain-integrity indicator. This is our bonus feature, alongside Adaptive Trust per run.
+   live chain-integrity indicator. Our bonus claim is the dashboard plus Adaptive Trust (a per-run trust score).
 
 ## 9. Scalability
 
