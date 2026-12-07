@@ -24,7 +24,7 @@
 | Tests | `tests/test_siidekick.py` (`uv run pytest`) |
 | Single-command demo | `scripts/demo.sh` / `scripts/demo.ps1` |
 | Container | `Dockerfile` (port 8200 broker, 8300 dashboard) |
-| Demo video | `<Drive link>` |
+| Demo video | In the submission Drive folder: https://drive.google.com/drive/folders/1oW_LzgjGA-jLhjXOQwH1CRpiUFGh-W90 |
 
 ## Bronze milestone proof
 
