@@ -85,6 +85,11 @@ docker run --rm -p 8200:8200 -p 8300:8300 \
 uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze
 ```
 
+- **Verification status:** `docker build` was not run on the development machine (Docker could not be installed
+  there). In its place we cloned the pushed repository fresh, ran the Dockerfile's own install step
+  (`uv sync --frozen --no-dev`), started `siidekick up` with the container's environment variables, and ran
+  `sentinel check --suite bronze` against it: PASS, and the audit log verified. The base image pull, the
+  `COPY` layers and Linux behaviour were not exercised.
 - CPU only, no model weights, no internet at run time. Starts in a few seconds.
 - Configuration comes only from environment variables: the four `SENTINEL_*` variables from the contract, plus
   optional `SIIDEKICK_*` variables that all have defaults.
